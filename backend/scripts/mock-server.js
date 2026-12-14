@@ -3,7 +3,7 @@ const cors = require('cors');
 const express = require('express');
 const SwaggerParser = require('@apidevtools/swagger-parser');
 
-const SPEC_PATH = path.join(__dirname, '..', 'openapi.yaml');
+const SPEC_PATH = path.join(__dirname, '..', '..', 'library-openapi-spec.yaml');
 const PORT = Number(process.env.MOCK_PORT) || 4010;
 const HOST = process.env.MOCK_HOST || '0.0.0.0';
 

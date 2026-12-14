@@ -18,14 +18,16 @@ const normalizePhone = (phone) => {
 };
 
 const initiatePayment = async (req, res) => {
-    const { fineId, phoneNumber, amount } = req.body || {};
+    const { fineId, phoneNumber: phoneNumberInput, phone, amount: amountInput } = req.body || {};
+    const phoneNumber = phoneNumberInput ?? phone;
+    let amount = amountInput;
     if (typeof fineId !== 'string' || !mongoose.isValidObjectId(fineId)) {
         return res.status(400).json({ success: false, message: 'A valid fineId is required.' });
     }
     if (typeof phoneNumber !== 'string' || !normalizePhone(phoneNumber)) {
         return res.status(400).json({ success: false, message: 'Enter a valid Kenyan mobile number.' });
     }
-    if (!Number.isSafeInteger(amount) || amount < 1) {
+    if (amount !== undefined && (!Number.isSafeInteger(amount) || amount < 1)) {
         return res.status(400).json({ success: false, message: 'amount must be a positive whole number of Kenyan shillings.' });
     }
     const idempotencyHeader = req.get('Idempotency-Key');
@@ -58,6 +60,7 @@ const initiatePayment = async (req, res) => {
             { $group: { _id: null, amount: { $sum: '$amount' } } }
         ]);
         const remaining = fine.amount - fine.paidAmount - (pending[0]?.amount || 0);
+        if (amount === undefined) amount = remaining;
         if (amount > remaining || remaining <= 0) {
             return res.status(409).json({ success: false, message: 'Payment amount exceeds the outstanding fine balance.' });
         }
@@ -90,6 +93,7 @@ const initiatePayment = async (req, res) => {
             return res.status(202).json({
                 success: true,
                 message: providerResult.CustomerMessage || 'Payment request sent to the phone.',
+                checkoutRequestId: providerResult.CheckoutRequestID,
                 data: serializeMongoRecord(payment)
             });
         } catch (error) {

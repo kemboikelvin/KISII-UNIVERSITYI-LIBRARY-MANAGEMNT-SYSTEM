@@ -26,7 +26,7 @@ const request = (server, { method = 'GET', path: requestPath }) => new Promise((
 });
 
 test('OpenAPI mock serves generated responses and reports unmatched methods', async () => {
-    const specPath = path.join(__dirname, '..', 'openapi.yaml');
+    const specPath = path.join(__dirname, '..', '..', 'library-openapi-spec.yaml');
     const api = await SwaggerParser.validate(specPath);
     const server = createMockApp(api).listen(0, '127.0.0.1');
     try {

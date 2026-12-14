@@ -3,7 +3,7 @@
 
 **Course:** COMP 330  
 **Project:** Kisii University Library Management System  
-**Model basis:** Current project data models and `backend/openapi.yaml`
+**Model basis:** Current project data models and `library-openapi-spec.yaml`
 
 ---
 
@@ -199,7 +199,7 @@ AI search, recommendations, categorization, and chat are API operations, not per
 
 ## 6. API resource map
 
-All resource endpoints are under `/v1`. The complete contract, request/response definitions, and security schemes are in `backend/openapi.yaml`.
+All resource endpoints are under `/v1`. The complete contract, request/response definitions, and security schemes are in `library-openapi-spec.yaml`.
 
 | Resource | Collection operations | Individual / action operations |
 |---|---|---|

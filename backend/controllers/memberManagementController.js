@@ -94,7 +94,12 @@ const updateMember = async (req, res) => {
         return res.status(403).json({ success: false, message: 'You cannot update another member’s profile.' });
     }
 
-    const { fname, lname, email, phone, regNo, memberType, role, status } = req.body || {};
+    const { fname, lname, fullName, email, phone, regNo, memberType, role, status } = req.body || {};
+    const nameParts = typeof fullName === 'string' ? fullName.trim().split(/\s+/) : [];
+    const resolvedFname = fname !== undefined ? fname : nameParts[0];
+    const resolvedLname = lname !== undefined
+        ? lname
+        : (nameParts.slice(1).join(' ') || resolvedFname);
     if (role !== undefined || status !== undefined || memberType !== undefined) {
         if (req.member.role !== 'ADMIN') {
             return res.status(403).json({ success: false, message: 'Only administrators may change roles or member status.' });
@@ -103,7 +108,7 @@ const updateMember = async (req, res) => {
     if (email !== undefined && (typeof email !== 'string' || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim()))) {
         return res.status(400).json({ success: false, message: 'Enter a valid email address.' });
     }
-    for (const [field, value] of Object.entries({ fname, lname, email, phone, regNo, memberType, role, status })) {
+    for (const [field, value] of Object.entries({ fname: resolvedFname, lname: resolvedLname, email, phone, regNo, memberType, role, status })) {
         if (value !== undefined && (typeof value !== 'string' || !value.trim())) {
             return res.status(400).json({ success: false, message: `${field} must be a non-empty string.` });
         }
@@ -119,9 +124,11 @@ const updateMember = async (req, res) => {
     }
 
     const updates = {};
-    for (const field of ['fname', 'lname', 'phone', 'regNo', 'role', 'status', 'memberType']) {
+    for (const field of ['phone', 'regNo', 'role', 'status', 'memberType']) {
         if (req.body[field] !== undefined) updates[field] = req.body[field].trim();
     }
+    if (resolvedFname !== undefined) updates.fname = resolvedFname.trim();
+    if (resolvedLname !== undefined) updates.lname = resolvedLname.trim();
     if (email !== undefined) updates.email = email.trim().toLowerCase();
 
     try {

@@ -49,7 +49,7 @@ In `frontend/`, run `npm ci` and `npm run dev`. The frontend defaults to `http:/
 
 ## Project deliverables
 
-- **API contract and docs:** [backend/openapi.yaml](./backend/openapi.yaml), validated with `cd backend && npm run openapi:validate`; interactive Swagger UI is served at `/docs`.
+- **API contract and docs:** [library-openapi-spec.yaml](./library-openapi-spec.yaml), validated with `cd backend && npm run openapi:validate`; interactive Swagger UI is served at `/docs`.
 - **Mock server:** run `cd backend && npm ci && npm run mock`; Prism serves the OpenAPI contract at `http://localhost:4010`. For the mock, set the frontend `VITE_API_BASE_URL=http://localhost:4010` (Prism serves paths without the real API's `/v1` prefix).
 - **Backend:** Express API for catalog, accounts, circulation, reservations, fines/payments, notifications, integrations, and AI.
 - **Frontend:** React application for public catalog, member account, AI assistant, and staff management.

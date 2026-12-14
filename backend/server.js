@@ -55,8 +55,19 @@ app.get('/health/ready', (req, res) => {
     });
 });
 
+const healthHandler = (req, res) => {
+    const ready = mongoose.connection.readyState === 1;
+    return res.status(ready ? 200 : 503).json({
+        status: ready ? 'ok' : 'unavailable',
+        database: ready ? 'connected' : 'disconnected'
+    });
+};
+
+app.get('/health', healthHandler);
+app.get('/v1/health', healthHandler);
+
 app.get('/openapi.yaml', (req, res) => {
-    res.sendFile(path.join(__dirname, 'openapi.yaml'));
+    res.sendFile(path.join(__dirname, '..', 'library-openapi-spec.yaml'));
 });
 app.use('/docs', swaggerUi.serve, swaggerUi.setup(undefined, {
     swaggerOptions: { url: '/openapi.yaml' },

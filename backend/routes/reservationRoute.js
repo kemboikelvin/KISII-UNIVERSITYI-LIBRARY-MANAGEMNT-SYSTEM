@@ -14,5 +14,6 @@ reservationRoute.get('/', listReservations);
 reservationRoute.get('/:id', getReservation);
 reservationRoute.post('/', createReservation);
 reservationRoute.post('/:id/cancel', cancelReservation);
+reservationRoute.delete('/:id', cancelReservation);
 
 module.exports = reservationRoute;

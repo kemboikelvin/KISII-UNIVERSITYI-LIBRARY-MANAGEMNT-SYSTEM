@@ -196,7 +196,7 @@ aiRoute.post('/categorize', authenticate, authorizeRoles('LIBRARIAN', 'ADMIN'), 
 });
 
 aiRoute.post('/chat', async (req, res) => {
-    const { message, sessionId } = req.body || {};
+    const { message, sessionId, conversationId } = req.body || {};
 
     if (typeof message !== 'string' || !message.trim()) {
         return res.status(400).json({
@@ -210,18 +210,22 @@ aiRoute.post('/chat', async (req, res) => {
             message: 'Message must be 4000 characters or fewer.'
         });
     }
-    if (sessionId !== undefined && (typeof sessionId !== 'string' || sessionId.length > 128)) {
+    const conversationValue = conversationId ?? sessionId;
+    if (conversationValue !== undefined && (typeof conversationValue !== 'string' || conversationValue.length > 100)) {
         return res.status(400).json({
             success: false,
-            message: 'sessionId must be a string of 128 characters or fewer.'
+            message: 'conversationId must be a string of 100 characters or fewer.'
         });
     }
 
     try {
         const data = await generateLibraryAssistantResponse(message.trim());
-        if (sessionId !== undefined) {
-            data.sessionId = sessionId;
+        if (conversationValue !== undefined) {
+            data.conversationId = conversationValue;
+            data.sessionId = conversationValue;
         }
+        data.message = data.reply;
+        data.sources = [];
         return res.status(200).json({ success: true, data });
     } catch (error) {
         if (error instanceof AiServiceError) {

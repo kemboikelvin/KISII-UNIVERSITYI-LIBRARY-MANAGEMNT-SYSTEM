@@ -39,6 +39,18 @@ const bookSchema = new mongoose.Schema({
         trim: true,
         default: ''
     },
+    publisher: {
+        type: String,
+        trim: true,
+        maxlength: 150
+    },
+    publishedYear: {
+        type: Number
+    },
+    authorIds: [{
+        type: mongoose.Schema.Types.ObjectId,
+        ref: 'Author'
+    }],
     availableCopies: {
         type: Number,
         min: 0,

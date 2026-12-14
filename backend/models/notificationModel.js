@@ -1,6 +1,11 @@
 const mongoose = require('mongoose');
 
 const notificationSchema = new mongoose.Schema({
+    memberId: {
+        type: mongoose.Schema.Types.ObjectId,
+        ref: 'Member',
+        index: true
+    },
     channel: {
         type: String,
         enum: ['EMAIL', 'SMS'],

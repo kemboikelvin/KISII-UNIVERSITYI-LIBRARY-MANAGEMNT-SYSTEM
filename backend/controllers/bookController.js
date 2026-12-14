@@ -33,11 +33,14 @@ const validateBookInput = (body) => {
     if (typeof body.title !== 'string' || !body.title.trim() || body.title.length > 300) {
         return 'Title is required and must be 300 characters or fewer.';
     }
-    if (
-        typeof body.authorId !== 'string' ||
-        !mongoose.isValidObjectId(body.authorId)
-    ) {
-        return 'A valid authorId is required.';
+    const authorId = typeof body.authorId === 'string'
+        ? body.authorId
+        : (Array.isArray(body.authorIds) ? body.authorIds[0] : undefined);
+    if (typeof authorId !== 'string' || !mongoose.isValidObjectId(authorId)) {
+        return 'A valid authorId or authorIds entry is required.';
+    }
+    if (Array.isArray(body.authorIds) && body.authorIds.some((id) => !mongoose.isValidObjectId(id))) {
+        return 'authorIds must contain valid author IDs.';
     }
     if (
         typeof body.categoryId !== 'string' ||
@@ -69,7 +72,8 @@ const resolveAuthorAndCategory = async (authorId, categoryId) => {
 };
 
 const listBooks = async (req, res) => {
-    const query = typeof req.query.query === 'string' ? req.query.query.trim() : '';
+    const queryValue = req.query.q ?? req.query.query;
+    const query = typeof queryValue === 'string' ? queryValue.trim() : '';
     const page = req.query.page === undefined ? 1 : Number(req.query.page);
     const limit = req.query.limit === undefined ? 20 : Number(req.query.limit);
 
@@ -116,7 +120,7 @@ const listBooks = async (req, res) => {
     try {
         let bookQuery = Book.find(filter);
         if (req.query.sort === 'title') bookQuery = bookQuery.sort({ title: 1 });
-        else if (req.query.sort === 'title_desc') bookQuery = bookQuery.sort({ title: -1 });
+        else if (req.query.sort === '-title' || req.query.sort === 'title_desc') bookQuery = bookQuery.sort({ title: -1 });
         else if (req.query.sort === 'created_asc') bookQuery = bookQuery.sort({ createdAt: 1 });
         else bookQuery = bookQuery.sort(query ? { score: { $meta: 'textScore' } } : { createdAt: -1 });
         const [total, books] = await Promise.all([
@@ -153,7 +157,10 @@ const createBook = async (req, res) => {
     if (validationError) return res.status(400).json({ success: false, message: validationError });
 
     try {
-        const { author, category } = await resolveAuthorAndCategory(req.body.authorId, req.body.categoryId);
+        const primaryAuthorId = typeof req.body.authorId === 'string'
+            ? req.body.authorId
+            : req.body.authorIds?.[0];
+        const { author, category } = await resolveAuthorAndCategory(primaryAuthorId, req.body.categoryId);
         if (!author || !category) {
             return res.status(400).json({
                 success: false,
@@ -181,10 +188,15 @@ const createBook = async (req, res) => {
             title: req.body.title.trim(),
             authorId: author._id,
             authorName: author.name,
+            authorIds: Array.isArray(req.body.authorIds)
+                ? req.body.authorIds
+                : [author._id],
             categoryId: category._id,
             categoryName: category.name,
             isbn: req.body.isbn.trim(),
             description: req.body.description?.trim() || '',
+            publisher: req.body.publisher?.trim() || undefined,
+            publishedYear: req.body.publishedYear,
             totalCopies: req.body.totalCopies,
             availableCopies: req.body.totalCopies
         });
@@ -307,6 +319,85 @@ const updateBookCopy = async (req, res) => {
 };
 
 const updateBook = async (req, res) => {
+    if (req.method === 'PATCH') {
+        if (!mongoose.isValidObjectId(req.params.id)) {
+            return res.status(400).json({ success: false, message: 'Book ID is invalid.' });
+        }
+        if (!req.body || typeof req.body !== 'object' || Array.isArray(req.body)) {
+            return res.status(400).json({ success: false, message: 'A JSON book patch is required.' });
+        }
+        try {
+            const book = await Book.findOne({ _id: req.params.id, status: 'ACTIVE' });
+            if (!book) return res.status(404).json({ success: false, message: 'Book not found.' });
+
+            if (req.body.title !== undefined) {
+                if (typeof req.body.title !== 'string' || !req.body.title.trim() || req.body.title.length > 300) {
+                    return res.status(400).json({ success: false, message: 'Title must be 300 characters or fewer.' });
+                }
+                book.title = req.body.title.trim();
+            }
+            if (req.body.description !== undefined) {
+                if (typeof req.body.description !== 'string' || req.body.description.length > 5000) {
+                    return res.status(400).json({ success: false, message: 'Description must be 5000 characters or fewer.' });
+                }
+                book.description = req.body.description.trim();
+            }
+            if (req.body.publisher !== undefined) {
+                if (typeof req.body.publisher !== 'string' || req.body.publisher.length > 150) {
+                    return res.status(400).json({ success: false, message: 'Publisher must be 150 characters or fewer.' });
+                }
+                book.publisher = req.body.publisher.trim();
+            }
+            if (req.body.publishedYear !== undefined) {
+                if (!Number.isInteger(req.body.publishedYear)) {
+                    return res.status(400).json({ success: false, message: 'publishedYear must be an integer.' });
+                }
+                book.publishedYear = req.body.publishedYear;
+            }
+            if (req.body.categoryId !== undefined) {
+                if (!mongoose.isValidObjectId(req.body.categoryId)) {
+                    return res.status(400).json({ success: false, message: 'categoryId is invalid.' });
+                }
+                const category = await Category.findById(req.body.categoryId).select('name');
+                if (!category) return res.status(400).json({ success: false, message: 'categoryId must reference an existing category.' });
+                book.categoryId = category._id;
+                book.categoryName = category.name;
+            }
+            if (req.body.authorIds !== undefined) {
+                if (!Array.isArray(req.body.authorIds) || req.body.authorIds.some((id) => !mongoose.isValidObjectId(id))) {
+                    return res.status(400).json({ success: false, message: 'authorIds must contain valid author IDs.' });
+                }
+                const authors = await Author.find({ _id: { $in: req.body.authorIds } }).select('name');
+                if (authors.length !== req.body.authorIds.length) {
+                    return res.status(400).json({ success: false, message: 'authorIds must reference existing authors.' });
+                }
+                book.authorIds = authors.map((author) => author._id);
+                book.authorId = authors[0]._id;
+                book.authorName = authors.map((author) => author.name).join(', ');
+            } else if (req.body.authorId !== undefined) {
+                if (!mongoose.isValidObjectId(req.body.authorId)) {
+                    return res.status(400).json({ success: false, message: 'authorId is invalid.' });
+                }
+                const author = await Author.findById(req.body.authorId).select('name');
+                if (!author) return res.status(400).json({ success: false, message: 'authorId must reference an existing author.' });
+                book.authorId = author._id;
+                book.authorName = author.name;
+                book.authorIds = [author._id];
+            }
+            if (req.body.totalCopies !== undefined) {
+                if (!Number.isInteger(req.body.totalCopies) || req.body.totalCopies < book.totalCopies) {
+                    return res.status(400).json({ success: false, message: 'totalCopies must be a non-negative integer and cannot be reduced.' });
+                }
+                book.availableCopies += req.body.totalCopies - book.totalCopies;
+                book.totalCopies = req.body.totalCopies;
+            }
+            await book.save();
+            return res.status(200).json(serializeMongoRecord(book));
+        } catch (error) {
+            return sendError(res, error);
+        }
+    }
+
     const validationError = validateBookInput(req.body);
     if (validationError) return res.status(400).json({ success: false, message: validationError });
     if (!mongoose.isValidObjectId(req.params.id)) {
@@ -335,10 +426,13 @@ const updateBook = async (req, res) => {
             title: req.body.title.trim(),
             authorId: author._id,
             authorName: author.name,
+            authorIds: Array.isArray(req.body.authorIds) ? req.body.authorIds : [author._id],
             categoryId: category._id,
             categoryName: category.name,
             isbn: req.body.isbn.trim(),
             description: req.body.description?.trim() || '',
+            publisher: req.body.publisher?.trim() || undefined,
+            publishedYear: req.body.publishedYear,
             totalCopies: req.body.totalCopies,
             availableCopies: book.availableCopies + (req.body.totalCopies - book.totalCopies)
         });

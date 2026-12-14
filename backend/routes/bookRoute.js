@@ -21,6 +21,7 @@ bookRoute.post('/:id/copies', ...catalogManagers, createBookCopy);
 bookRoute.patch('/copies/:copyId', ...catalogManagers, updateBookCopy);
 bookRoute.get('/:id', getBook);
 bookRoute.put('/:id', ...catalogManagers, updateBook);
+bookRoute.patch('/:id', ...catalogManagers, updateBook);
 bookRoute.delete('/:id', ...catalogManagers, archiveBook);
 
 module.exports = bookRoute;

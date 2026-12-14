@@ -157,6 +157,7 @@ const cancelReservation = async (req, res) => {
             );
             await allocateNextHold(reservation.bookId);
         }
+        if (req.method === 'DELETE') return res.status(204).end();
         return res.status(200).json({ success: true, data: serializeMongoRecord(cancelled) });
     } catch (error) {
         return sendError(res, error);

@@ -5,5 +5,5 @@ export const reserveBook = async (memberId, bookId) => (
   await apiClient.post('/reservations', { memberId, bookId })
 ).data.data
 export const cancelReservation = async (id) => (
-  await apiClient.post(`/reservations/${id}/cancel`)
+  await apiClient.delete(`/reservations/${id}`)
 ).data.data

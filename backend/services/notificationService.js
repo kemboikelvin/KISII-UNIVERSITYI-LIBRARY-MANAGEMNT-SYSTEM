@@ -73,8 +73,9 @@ const sendSms = async ({ phoneNumber, message }) => {
     }
 };
 
-const enqueueNotification = async ({ channel, eventType, recipient, subject, body }) => {
+const enqueueNotification = async ({ channel, eventType, recipient, subject, body, memberId }) => {
     const notification = await Notification.create({
+        memberId,
         channel,
         eventType,
         recipient,
@@ -95,7 +96,8 @@ const notifyMember = async ({ memberId, eventType, subject, body }) => {
             eventType,
             recipient: member.email,
             subject,
-            body
+            body,
+            memberId
         }));
     }
     if (member.phone) {
@@ -106,7 +108,8 @@ const notifyMember = async ({ memberId, eventType, subject, body }) => {
                 channel: 'SMS',
                 eventType,
                 recipient: phoneNumber,
-                body
+                body,
+                memberId
             }));
         }
     }

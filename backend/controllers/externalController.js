@@ -2,7 +2,11 @@ const Member = require('../models/memberModel');
 const { verifyStudentRegistration } = require('../services/registryService');
 
 const verifyStudent = async (req, res) => {
-    const regNo = req.params.regNo.trim().toUpperCase();
+    const rawRegNo = req.query.regNo ?? req.params.regNo;
+    if (typeof rawRegNo !== 'string' || !rawRegNo.trim()) {
+        return res.status(400).json({ success: false, message: 'A regNo query parameter is required.' });
+    }
+    const regNo = rawRegNo.trim().toUpperCase();
     if (!/^[A-Z0-9/-]{3,30}$/.test(regNo)) {
         return res.status(400).json({ success: false, message: 'Registration number format is invalid.' });
     }
@@ -10,7 +14,7 @@ const verifyStudent = async (req, res) => {
     try {
         const member = await Member.findOne({ regNo }).select('_id role');
         if (!member) return res.status(404).json({ success: false, message: 'No library account is linked to this registration number.' });
-        if (!['ADMIN', 'LIBRARIAN'].includes(req.member.role) && req.member._id.toString() !== member._id.toString()) {
+        if (req.member && !['ADMIN', 'LIBRARIAN'].includes(req.member.role) && req.member._id.toString() !== member._id.toString()) {
             return res.status(403).json({ success: false, message: 'You cannot verify another member’s enrollment.' });
         }
 

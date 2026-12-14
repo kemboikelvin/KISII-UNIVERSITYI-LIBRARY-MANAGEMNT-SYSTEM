@@ -84,4 +84,34 @@ const calculateLoanFine = async (req, res) => {
     }
 };
 
-module.exports = { listFines, getFine, calculateLoanFine };
+const payFine = async (req, res) => {
+    try {
+        if (!mongoose.isValidObjectId(req.params.id)) {
+            return res.status(400).json({ success: false, message: 'Fine ID is invalid.' });
+        }
+        const fine = await Fine.findById(req.params.id);
+        if (!fine) return res.status(404).json({ success: false, message: 'Fine not found.' });
+        if (!canManage(req.member) && fine.memberId.toString() !== req.member._id.toString()) {
+            return res.status(403).json({ success: false, message: 'You cannot pay another member’s fine.' });
+        }
+        if (fine.status === 'PAID') {
+            return res.status(409).json({ success: false, message: 'This fine is already paid.' });
+        }
+
+        const mpesaReceipt = req.body?.mpesaReceipt;
+        if (mpesaReceipt !== undefined && (typeof mpesaReceipt !== 'string' || mpesaReceipt.trim().length > 100)) {
+            return res.status(400).json({ success: false, message: 'mpesaReceipt must be a string of 100 characters or fewer.' });
+        }
+        fine.paidAmount = fine.amount;
+        fine.status = 'PAID';
+        fine.description = mpesaReceipt?.trim()
+            ? `${fine.description || ''}\nM-Pesa receipt: ${mpesaReceipt.trim()}`.trim()
+            : fine.description;
+        await fine.save();
+        return res.status(200).json({ success: true, data: serializeMongoRecord(fine) });
+    } catch (error) {
+        return respondError(res, error);
+    }
+};
+
+module.exports = { listFines, getFine, calculateLoanFine, payFine };

@@ -1,7 +1,7 @@
 const path = require('node:path');
 const SwaggerParser = require('@apidevtools/swagger-parser');
 
-const specPath = path.join(__dirname, '..', 'openapi.yaml');
+const specPath = path.join(__dirname, '..', '..', 'library-openapi-spec.yaml');
 
 SwaggerParser.validate(specPath)
     .then((api) => {

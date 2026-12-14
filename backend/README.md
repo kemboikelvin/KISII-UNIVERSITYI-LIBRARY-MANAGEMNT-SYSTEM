@@ -1,6 +1,6 @@
 # Kisii University Library Management System
 
-Backend API for the Kisii University Library Management System. The API contract is maintained in [`openapi.yaml`](./openapi.yaml). The React application is in `../frontend`.
+Backend API for the Kisii University Library Management System. The canonical API contract is [`library-openapi-spec.yaml`](../library-openapi-spec.yaml). The React application is in `../frontend`.
 
 ## Requirements and local setup
 

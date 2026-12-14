@@ -1,6 +1,7 @@
 const Member = require('../models/memberModel');
 const bcrypt = require('bcryptjs');
 const jwt = require('jsonwebtoken');
+const serializeMongoRecord = require('../utils/serializeMongoRecord');
 
 const TOKEN_MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000;
 
@@ -53,10 +54,15 @@ const handleError = (res, error) => {
 
 const registerMember = async (req, res) => {
     try {
-        const { fname, lname, email, password, phone, regNo } = req.body || {};
+        const { fname, lname, fullName, email, password, phone, regNo } = req.body || {};
+        const nameParts = typeof fullName === 'string' ? fullName.trim().split(/\s+/) : [];
+        const resolvedFname = typeof fname === 'string' ? fname : nameParts.shift();
+        const resolvedLname = typeof lname === 'string'
+            ? lname
+            : (nameParts.join(' ') || resolvedFname);
         if (
-            typeof fname !== 'string' || !fname.trim() ||
-            typeof lname !== 'string' || !lname.trim() ||
+            typeof resolvedFname !== 'string' || !resolvedFname.trim() ||
+            typeof resolvedLname !== 'string' || !resolvedLname.trim() ||
             typeof email !== 'string' || !email.trim() ||
             typeof password !== 'string' || !password
         ) {
@@ -110,8 +116,8 @@ const registerMember = async (req, res) => {
         }
 
         const member = await Member.create({
-            fname: fname.trim(),
-            lname: lname.trim(),
+            fname: resolvedFname.trim(),
+            lname: resolvedLname.trim(),
             email: normalizedEmail,
             password: await bcrypt.hash(password, 10),
             phone: typeof phone === 'string' && phone.trim() ? phone.trim() : undefined,
@@ -126,7 +132,20 @@ const registerMember = async (req, res) => {
 
         return res.status(201).json({
             success: true,
-            message: 'Member registered successfully.'
+            message: 'Member registered successfully.',
+            token,
+            memberId: member._id.toString(),
+            role: member.role.toLowerCase(),
+            data: serializeMongoRecord({
+                _id: member._id,
+                fname: member.fname,
+                lname: member.lname,
+                email: member.email,
+                phone: member.phone,
+                regNo: member.regNo,
+                memberType: member.memberType,
+                status: member.status
+            })
         });
     } catch (error) {
         return handleError(res, error);
@@ -174,7 +193,10 @@ const loginMember = async (req, res) => {
 
         return res.status(200).json({
             success: true,
-            message: 'Login successful.'
+            message: 'Login successful.',
+            token,
+            memberId: member._id.toString(),
+            role: member.role.toLowerCase()
         });
     } catch (error) {
         return handleError(res, error);
